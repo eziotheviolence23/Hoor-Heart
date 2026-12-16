@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>The Language of Love — Hoor</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #121318; /* Rich dark background for high contrast */
+      color: #07080a;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      overflow: hidden;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px 16px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: rgba(255, 255, 255, 0.45);
+      text-transform: uppercase;
+    }
+    .end-card {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      opacity: 0;
+      transition: opacity 0.7s ease;
+      pointer-events: none;
+      text-align: center;
+      background: radial-gradient(circle at center, rgba(18,19,24,0.65), rgba(18,19,24,0.95));
+    }
+    .end-card.show {
+      opacity: 1;
+    }
+    .end-title {
+      font-size: clamp(1.2rem, 4.5vw, 1.9rem);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+    }
+    .end-sub {
+      font-size: 11px;
+      letter-spacing: 0.24em;
+      color: rgba(255, 255, 255, 0.5);
+    }
+    .controls {
+      pointer-events: auto;
+      align-self: center;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 12px;
+      border-radius: 6px;
+      background: rgba(20, 22, 28, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+    }
+    button {
+      background: rgba(255, 255, 255, 0.15);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+    button:active {
+      background: rgba(255, 255, 255, 0.3);
+      border-color: rgba(255, 255, 255, 0.5);
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="top-bar">
+      <span id="phaseLabel">flock: 4000 · pure white</span>
+      <span id="statusLabel">gathering</span>
+    </div>
+    <div class="controls">
+      <button id="replayBtn">Replay / Disperse</button>
+      <button id="autoBtn">Auto Sequence: ON</button>
+    </div>
+  </div>
+
+  <div class="end-card" id="endCard">
+    <div class="end-title">The language of love</div>
+    <div class="end-sub">FOR HOOR</div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from "three";
+
+    const LOVE_WITH_HOOR = [
+      "زه تا سره مینه کوم حور",             // Pashto
+      "I love you Hoor",                     // English
+      "میں تم سے پیار کرتا ہوں حور",         // Urdu
+      "मैं तुमसे प्यार करता हूँ हूर",        // Hindi
+      "أحبك يا حور",                         // Arabic
+      "دوستت دارم حور",                      // Persian
+      "Je t'aime Hoor",                      // French
+      "Ich liebe dich Hoor",                 // German
+      "Te amo Hoor",                         // Spanish
+      "Ti amo Hoor",                         // Italian
+      "Eu te amo Hoor",                      // Portuguese
+      "フール、愛してる",                      // Japanese
+      "후르, 사랑해",                         // Korean
+      "我爱你，胡尔",                         // Chinese (Simplified)
+      "Я тебя люблю, Хур",                   // Russian
+      "Seni seviyorum Hoor",                 // Turkish
+      "Σ' αγαπώ Χουρ",                       // Greek
+      "Ik hou van jou Hoor",                 // Dutch
+      "Jag älskar dig Hoor",                 // Swedish
+      "Jeg elsker dig Hoor",                 // Danish
+      "Jeg elsker deg Hoor",                 // Norwegian
+      "Rakastan sinua Hoor",                 // Finnish
+      "Kocham cię Hoor",                     // Polish
+      "Miluji tě Hoor",                      // Czech
+      "Szeretlek Hoor",                      // Hungarian
+      "Te iubesc Hoor",                      // Romanian
+      "Обичам те, Хур",                      // Bulgarian
+      "Volim te Hoor",                       // Croatian/Bosnian
+      "Ljubim te Hoor",                      // Slovenian
+      "Mahal kita Hoor",                     // Filipino
+      "Aku cinta kamu Hoor",                 // Indonesian
+      "Saya cinta awak Hoor",                // Malay
+      "ฉันรักคุณ ฮูร์",                        // Thai
+      "Anh yêu em Hoor",                     // Vietnamese
+      "Mən səni sevirəm Hoor",               // Azerbaijani
+      "Սիրում եմ քեز, Հուր",                 // Armenian
+      "მიყვარხარ ჰურ",                       // Georgian
+      "אני אוהב אותך חור",                   // Hebrew
+      "আমি তোমাকে ভালোবাসি হুর",              // Bengali
+      "நான் உன்னை காதலிக்கிறேன் ஹூர்",        // Tamil
+      "నేను నిన్ను ప్రేమిస్తున్నాను హూర్",       // Telugu
+      "હું તને પ્રેમ કરું છું હૂર",            // Gujarati
+      "ਮੈਂ ਤੁਹਾਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ ਹੂਰ",        // Punjabi
+      "Nakupenda Hoor",                      // Swahili
+      "Aloha wau iā ʻoe Hoor",               // Hawaiian
+      "Të dua Hoor",                         // Albanian
+      "Inħobbok Hoor",                       // Maltese
+      "Waan ku jeclahay Hoor",               // Somali
+      "Ech hunn dech gär Hoor",              // Luxembourgish
+      "Maith liom tú Hoor",                  // Irish
+      "Rwy'n dy garu di Hoor",               // Welsh
+      "Maite zaitut Hoor",                   // Basque
+      "Mi amas vin Hoor",                    // Esperanto
+      "Aroha nui ki a koe Hoor",             // Māori
+      "Ngiyakuthanda Hoor"                   // Zulu
+    ];
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x121318);
+    scene.fog = new THREE.FogExp2(0x121318, 0.035);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 120);
+    camera.position.set(0, 0.22, 4.0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    // Subtle floor grid
+    const grid = new THREE.GridHelper(30, 50, 0x33353e, 0x1a1c23);
+    grid.position.y = -1.8;
+    grid.material.transparent = true;
+    grid.material.opacity = 0.35;
+    scene.add(grid);
+
+    function taubinValue(x, y, z) {
+      const a = x * x + 2.25 * y * y + z * z - 1.0;
+      const b = x * x * z * z * z + 0.1125 * y * y * z * z * z;
+      return a * a * a - b;
+    }
+
+    function sampleTaubinHeart(count) {
+      const pts = new Float32Array(count * 3);
+      let placed = 0;
+      let attempts = 0;
+
+      while (placed < count && attempts < count * 90) {
+        attempts++;
+        const u = (Math.random() * 2 - 1) * 1.35;
+        const v = (Math.random() * 2 - 1) * 1.15;
+        const w = (Math.random() * 2 - 1) * 1.25;
+
+        if (Math.abs(taubinValue(u, v, w)) < 0.085) {
+          const i3 = placed * 3;
+          pts[i3] = u * 1.15;
+          pts[i3 + 1] = w * 1.05 + 0.15;
+          pts[i3 + 2] = v * 0.95;
+          placed++;
+        }
+      }
+
+      while (placed < count) {
+        const t = Math.random() * Math.PI * 2;
+        const r = Math.pow(Math.random(), 0.35);
+        const hx = (16 * Math.pow(Math.sin(t), 3)) / 15;
+        const hy =
+          (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 15;
+        const i3 = placed * 3;
+        pts[i3] = hx * r * 1.15;
+        pts[i3 + 1] = hy * r * 1.05 + 0.2;
+        pts[i3 + 2] = ((Math.random() * 2 - 1) * 0.45) * r;
+        placed++;
+      }
+
+      return pts;
+    }
+
+    // High legibility pure black text on soft white glowing rounded badge for ultimate contrast
+    function makePhraseTexture(text) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1200;
+      canvas.height = 160;
+      const ctx = canvas.getContext("2d");
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Soft rounded pill background for the text
+      ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.roundRect(40, 20, canvas.width - 80, canvas.height - 40, 60);
+      ctx.fill();
+      ctx.shadowBlur = 0; // Reset shadow for text
+
+      // Crisp pure black text
+      ctx.font = `900 48px "Noto Sans", "Noto Nastaliq Urdu", "Noto Sans Arabic", "Noto Sans Devanagari", "Noto Sans CJK SC", "Noto Sans JP", "Noto Sans KR", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#000000";
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const BIRD_COUNT = 4500;
+    const WORD_SPRITE_COUNT = 64;
+    const heartTargets = sampleTaubinHeart(BIRD_COUNT);
+
+    // 1. Pure White Flocking Birds / Particles
+    const birdPos = new Float32Array(BIRD_COUNT * 3);
+    const birdStart = new Float32Array(BIRD_COUNT * 3);
+    const birdFlightSeed = new Float32Array(BIRD_COUNT * 3);
+
+    for (let i = 0; i < BIRD_COUNT; i++) {
+      const i3 = i * 3;
+      birdStart[i3] = (Math.random() - 0.5) * 10.0;
+      birdStart[i3 + 1] = (Math.random() - 0.5) * 6.0 + 0.5;
+      birdStart[i3 + 2] = (Math.random() - 0.5) * 9.0;
+
+      birdPos[i3] = birdStart[i3];
+      birdPos[i3 + 1] = birdStart[i3 + 1];
+      birdPos[i3 + 2] = birdStart[i3 + 2];
+
+      birdFlightSeed[i3] = Math.random() * Math.PI * 2;
+      birdFlightSeed[i3 + 1] = Math.random() * Math.PI * 2;
+      birdFlightSeed[i3 + 2] = Math.random() * Math.PI * 2;
+    }
+
+    const birdGeom = new THREE.BufferGeometry();
+    birdGeom.setAttribute("position", new THREE.BufferAttribute(birdPos, 3));
+
+    const birdMat = new THREE.PointsMaterial({
+      color: 0xffffff,
+      size: 0.045,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false
+    });
+    const birdPoints = new THREE.Points(birdGeom, birdMat);
+    scene.add(birdPoints);
+
+    // 2. High Contrast Black Text Badges distributed across the Heart
+    const phraseTextures = LOVE_WITH_HOOR.map(phrase => makePhraseTexture(phrase));
+
+    const wordSprites = [];
+    for (let i = 0; i < WORD_SPRITE_COUNT; i++) {
+      const sampleIdx = Math.floor((i / WORD_SPRITE_COUNT) * BIRD_COUNT);
+      const s3 = sampleIdx * 3;
+
+      const tex = phraseTextures[i % phraseTextures.length];
+      const mat = new THREE.SpriteMaterial({
+        map: tex,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false
+      });
+
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(1.4, 0.187, 1);
+
+      const startPos = new THREE.Vector3(
+        (Math.random() - 0.5) * 8.0,
+        (Math.random() - 0.5) * 5.0 + 0.5,
+        (Math.random() - 0.5) * 7.0
+      );
+      const targetPos = new THREE.Vector3(
+        heartTargets[s3] * 1.1,
+        heartTargets[s3 + 1] * 1.1,
+        heartTargets[s3 + 2] * 1.1
+      );
+      const disperseDir = new THREE.Vector3(
+        (Math.random() - 0.5) * 3.0,
+        Math.random() * 2.5 + 1.0,
+        (Math.random() - 0.5) * 3.0
+      ).normalize();
+
+      sprite.position.copy(startPos);
+      scene.add(sprite);
+
+      wordSprites.push({
+        sprite,
+        mat,
+        startPos,
+        targetPos,
+        disperseDir,
+        phase: i * 0.5
+      });
+    }
+
+    // UI & Sequence Logic
+    let autoMode = true;
+    let manualDisperse = false;
+    let sequenceTime = 0;
+
+    const statusLabel = document.getElementById("statusLabel");
+    const endCard = document.getElementById("endCard");
+    const replayBtn = document.getElementById("replayBtn");
+    const autoBtn = document.getElementById("autoBtn");
+
+    replayBtn.addEventListener("click", () => {
+      if (!autoMode) {
+        manualDisperse = !manualDisperse;
+      } else {
+        sequenceTime = 0;
+        endCard.classList.remove("show");
+      }
+    });
+
+    autoBtn.addEventListener("click", () => {
+      autoMode = !autoMode;
+      autoBtn.textContent = `Auto Sequence: ${autoMode ? "ON" : "OFF"}`;
+      if (autoMode) {
+        sequenceTime = 0;
+        endCard.classList.remove("show");
+      }
+    });
+
+    // Swarming flight behavior helper
+    function flightOffsets(seed, time) {
+      return [
+        Math.sin(time * 2.5 + seed * 3.0) * 0.15 + Math.cos(time * 1.0) * 0.05,
+        Math.cos(time * 3.0 + seed * 2.0) * 0.12 + Math.sin(time * 0.8) * 0.05,
+        Math.sin(time * 2.0 + seed * 4.0) * 0.15
+      ];
+    }
+
+    const clock = new THREE.Clock();
+    let gather = 0;
+    let textReveal = 0;
+    let disperse = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+      sequenceTime += dt;
+
+      let targetGather = 1;
+      let targetText = 1;
+      let targetDisperse = 0;
+      let showEnd = false;
+
+      if (autoMode) {
+        const cycle = sequenceTime % 22.0;
+        if (cycle < 4.0) {
+          targetGather = THREE.MathUtils.smoothstep(cycle, 0.5, 4.0);
+          targetText = THREE.MathUtils.smoothstep(cycle, 1.8, 4.0);
+          targetDisperse = 0;
+          statusLabel.textContent = "birds converging → heart";
+        } else if (cycle < 13.0) {
+          targetGather = 1;
+          targetText = 1;
+          targetDisperse = 0;
+          statusLabel.textContent = "i love you hoor";
+        } else if (cycle < 17.5) {
+          targetGather = 1;
+          targetText = 1;
+          targetDisperse = THREE.MathUtils.smoothstep(cycle, 13.0, 17.5);
+          statusLabel.textContent = "graceful dispersal";
+        } else {
+          targetGather = 1;
+          targetText = 1;
+          targetDisperse = 1;
+          showEnd = true;
+          statusLabel.textContent = "for hoor";
+        }
+      } else {
+        targetGather = 1;
+        targetText = 1;
+        targetDisperse = manualDisperse ? 1 : 0;
+        showEnd = manualDisperse;
+        statusLabel.textContent = manualDisperse ? "dispersed" : "assembled";
+      }
+
+      gather += (targetGather - gather) * Math.min(1, dt * 2.5);
+      textReveal += (targetText - textReveal) * Math.min(1, dt * 3.0);
+      disperse += (targetDisperse - disperse) * Math.min(1, dt * 2.0);
+
+      endCard.classList.toggle("show", showEnd);
+
+      const rotY = elapsed * 0.28; // Gentle rotation
+      const cosR = Math.cos(rotY);
+      const sinR = Math.sin(rotY);
+
+      // Update Flocking White Birds
+      const bArr = birdGeom.attributes.position.array;
+      for (let i = 0; i < BIRD_COUNT; i++) {
+        const i3 = i * 3;
+        const tx = heartTargets[i3];
+        const ty = heartTargets[i3 + 1];
+        const tz = heartTargets[i3 + 2];
+
+        const rtx = tx * cosR - tz * sinR;
+        const rtz = tx * sinR + tz * cosR;
+
+        const [ox, oy, oz] = flightOffsets(birdFlightSeed[i3 % birdFlightSeed.length], elapsed + i);
+
+        let px = THREE.MathUtils.lerp(birdStart[i3], rtx + ox, gather);
+        let py = THREE.MathUtils.lerp(birdStart[i3 + 1], ty + oy, gather);
+        let pz = THREE.MathUtils.lerp(birdStart[i3 + 2], rtz + oz, gather);
+
+        if (disperse > 0.001) {
+          const force = disperse * disperse * 6.0;
+          px += disperseDir[i3] * force;
+          py += disperseDir[i3 + 1] * force;
+          pz += disperseDir[i3 + 2] * force;
+        }
+
+        bArr[i3] = px;
+        bArr[i3 + 1] = py;
+        bArr[i3 + 2] = pz;
+      }
+      birdGeom.attributes.position.needsUpdate = true;
+
+      // Update High-Contrast Text Badges
+      for (let i = 0; i < WORD_SPRITE_COUNT; i++) {
+        const item = wordSprites[i];
+        const tx = item.targetPos.x;
+        const ty = item.targetPos.y;
+        const tz = item.targetPos.z;
+
+        const rtx = tx * cosR - tz * sinR;
+        const rtz = tx * sinR + tz * cosR;
+
+        let px = THREE.MathUtils.lerp(item.startPos.x, rtx, gather);
+        let py = THREE.MathUtils.lerp(item.startPos.y, ty, gather);
+        let pz = THREE.MathUtils.lerp(item.startPos.z, rtz, gather);
+
+        if (disperse > 0.001) {
+          px += item.disperseDir.x * disperse * 8.0;
+          py += item.disperseDir.y * disperse * 8.0;
+          pz += item.disperseDir.z * disperse * 8.0;
+        }
+
+        item.sprite.position.set(px, py, pz);
+
+        const depthFactor = THREE.MathUtils.clamp((pz + 1.5) / 3.0, 0.3, 1.0);
+        const pulse = 0.9 + 0.1 * Math.sin(elapsed * 1.5 + item.phase);
+        item.mat.opacity = textReveal * (1.0 - disperse * 0.8) * depthFactor * pulse;
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
+```
