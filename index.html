@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>The Language of Love — Part 02</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #070709;
+      color: #e6e6eb;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      overflow: hidden;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px 16px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: rgba(230, 230, 235, 0.55);
+      text-transform: uppercase;
+    }
+    .end-card {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      opacity: 0;
+      transition: opacity 0.7s ease;
+      pointer-events: none;
+      text-align: center;
+      background: radial-gradient(circle at center, rgba(7,7,9,0.55), rgba(7,7,9,0.92));
+    }
+    .end-card.show {
+      opacity: 1;
+    }
+    .end-title {
+      font-size: clamp(1.2rem, 4.5vw, 1.9rem);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: #f4f4f8;
+    }
+    .end-sub {
+      font-size: 11px;
+      letter-spacing: 0.24em;
+      color: rgba(230, 230, 235, 0.55);
+    }
+    .controls {
+      pointer-events: auto;
+      align-self: center;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 12px;
+      border-radius: 6px;
+      background: rgba(14, 14, 18, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+    }
+    button {
+      background: rgba(255, 255, 255, 0.09);
+      color: #f4f4f8;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+    button:active {
+      background: rgba(210, 45, 65, 0.4);
+      border-color: rgba(220, 60, 80, 0.75);
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="top-bar">
+      <span id="phaseLabel">boids: 4000 · taubin.glsl</span>
+      <span id="statusLabel">converging</span>
+    </div>
+    <div class="controls">
+      <button id="replayBtn">Replay / Dissolve</button>
+      <button id="autoBtn">Auto Sequence: ON</button>
+    </div>
+  </div>
+
+  <div class="end-card" id="endCard">
+    <div class="end-title">The language of love</div>
+    <div class="end-sub">PART 02</div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from "three";
+
+    // "I love you Hoor" in every language with Hoor in each language's native script
+    const LOVE_WITH_HOOR = [
+      "زه تا سره مینه کوم حور",             // Pashto
+      "I love you Hoor",                     // English
+      "میں تم سے پیار کرتا ہوں حور",         // Urdu
+      "मैं तुमसे प्यार करता हूँ हूर",        // Hindi
+      "أحبك يا حور",                         // Arabic
+      "دوستت دارم حور",                      // Persian
+      "Je t'aime Hoor",                      // French
+      "Ich liebe dich Hoor",                 // German
+      "Te amo Hoor",                         // Spanish
+      "Ti amo Hoor",                         // Italian
+      "Eu te amo Hoor",                      // Portuguese
+      "フール、愛してる",                      // Japanese
+      "후르, 사랑해",                         // Korean
+      "我爱你，胡尔",                         // Chinese (Simplified)
+      "Я тебя люблю, Хур",                   // Russian
+      "Seni seviyorum Hoor",                 // Turkish
+      "Σ' αγαπώ Χουρ",                       // Greek
+      "Ik hou van jou Hoor",                 // Dutch
+      "Jag älskar dig Hoor",                 // Swedish
+      "Jeg elsker dig Hoor",                 // Danish
+      "Jeg elsker deg Hoor",                 // Norwegian
+      "Rakastan sinua Hoor",                 // Finnish
+      "Kocham cię Hoor",                     // Polish
+      "Miluji tě Hoor",                      // Czech
+      "Szeretlek Hoor",                      // Hungarian
+      "Te iubesc Hoor",                      // Romanian
+      "Обичам те, Хур",                      // Bulgarian
+      "Volim te Hoor",                       // Croatian/Bosnian
+      "Ljubim te Hoor",                      // Slovenian
+      "Mahal kita Hoor",                     // Filipino
+      "Aku cinta kamu Hoor",                 // Indonesian
+      "Saya cinta awak Hoor",                // Malay
+      "ฉันรักคุณ ฮูร์",                        // Thai
+      "Anh yêu em Hoor",                     // Vietnamese
+      "Mən səni sevirəm Hoor",               // Azerbaijani
+      "Սիրում եմ քեզ, Հուր",                 // Armenian
+      "მიყვარხარ ჰურ",                       // Georgian
+      "אני אוהב אותך חור",                   // Hebrew
+      "আমি তোমাকে ভালোবাসি হুর",              // Bengali
+      "நான் உன்னை காதலிக்கிறேன் ஹூர்",        // Tamil
+      "నేను నిన్ను ప్రేమిస్తున్నాను హూర్",       // Telugu
+      "હું તને પ્રેમ કરું છું હૂર",            // Gujarati
+      "ਮੈਂ ਤੁਹਾਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ ਹੂਰ",        // Punjabi
+      "Nakupenda Hoor",                      // Swahili
+      "Aloha wau iā ʻoe Hoor",               // Hawaiian
+      "Të dua Hoor",                         // Albanian
+      "Inħobbok Hoor",                       // Maltese
+      "Waan ku jeclahay Hoor",               // Somali
+      "Ech hunn dech gär Hoor",              // Luxembourgish
+      "Maith liom tú Hoor",                  // Irish
+      "Rwy'n dy garu di Hoor",               // Welsh
+      "Maite zaitut Hoor",                   // Basque
+      "Mi amas vin Hoor",                    // Esperanto
+      "Aroha nui ki a koe Hoor",             // Māori
+      "Ngiyakuthanda Hoor"                   // Zulu
+    ];
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x070709);
+    scene.fog = new THREE.FogExp2(0x070709, 0.042);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 120);
+    camera.position.set(0, 0.22, 3.9);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    // Subtle dark grid floor
+    const grid = new THREE.GridHelper(26, 44, 0x24242c, 0x15151b);
+    grid.position.y = -1.65;
+    grid.material.transparent = true;
+    grid.material.opacity = 0.42;
+    scene.add(grid);
+
+    // Taubin implicit heart surface: F(x, y, z) = a^3 - b = 0
+    function taubinValue(x, y, z) {
+      const a = x * x + 2.25 * y * y + z * z - 1.0;
+      const b = x * x * z * z * z + 0.1125 * y * y * z * z * z;
+      return a * a * a - b;
+    }
+
+    function sampleTaubinHeart(count) {
+      const pts = new Float32Array(count * 3);
+      let placed = 0;
+      let attempts = 0;
+
+      while (placed < count && attempts < count * 90) {
+        attempts++;
+        const u = (Math.random() * 2 - 1) * 1.35;
+        const v = (Math.random() * 2 - 1) * 1.15;
+        const w = (Math.random() * 2 - 1) * 1.25;
+
+        if (Math.abs(taubinValue(u, v, w)) < 0.085) {
+          const i3 = placed * 3;
+          pts[i3] = u * 1.15;
+          pts[i3 + 1] = w * 1.05 + 0.15;
+          pts[i3 + 2] = v * 0.95;
+          placed++;
+        }
+      }
+
+      while (placed < count) {
+        const t = Math.random() * Math.PI * 2;
+        const r = Math.pow(Math.random(), 0.35);
+        const hx = (16 * Math.pow(Math.sin(t), 3)) / 15;
+        const hy =
+          (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 15;
+        const i3 = placed * 3;
+        pts[i3] = hx * r * 1.15;
+        pts[i3 + 1] = hy * r * 1.05 + 0.2;
+        pts[i3 + 2] = ((Math.random() * 2 - 1) * 0.45) * r;
+        placed++;
+      }
+
+      return pts;
+    }
+
+    // Bold high-contrast text texture with dark outline for sharp mobile viewing
+    function makePhraseTexture(text, highlightRed = false) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1152;
+      canvas.height = 144;
+      const ctx = canvas.getContext("2d");
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.font = `800 50px "Noto Sans", "Noto Nastaliq Urdu", "Noto Sans Arabic", "Noto Sans Devanagari", "Noto Sans CJK SC", "Noto Sans JP", "Noto Sans KR", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = "rgba(7, 7, 9, 0.96)";
+      ctx.strokeText(text, canvas.width / 2, canvas.height / 2);
+
+      ctx.fillStyle = highlightRed ? "#ff6278" : "#f7f7fb";
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const BOID_COUNT = 4000;
+    const WORD_SPRITE_COUNT = 68;
+    const heartTargets = sampleTaubinHeart(BOID_COUNT);
+
+    // 1. 4,000 Boids / Dust Particles
+    const boidPos = new Float32Array(BOID_COUNT * 3);
+    const boidStart = new Float32Array(BOID_COUNT * 3);
+    const boidWindSeed = new Float32Array(BOID_COUNT * 3);
+    const boidColor = new Float32Array(BOID_COUNT * 3);
+
+    for (let i = 0; i < BOID_COUNT; i++) {
+      const i3 = i * 3;
+      boidStart[i3] = (Math.random() - 0.5) * 7.5;
+      boidStart[i3 + 1] = (Math.random() - 0.5) * 4.2 + 0.4;
+      boidStart[i3 + 2] = (Math.random() - 0.5) * 6.5;
+
+      boidPos[i3] = boidStart[i3];
+      boidPos[i3 + 1] = boidStart[i3 + 1];
+      boidPos[i3 + 2] = boidStart[i3 + 2];
+
+      boidWindSeed[i3] = (Math.random() - 0.35) * 2.2;
+      boidWindSeed[i3 + 1] = (Math.random() - 0.2) * 1.4;
+      boidWindSeed[i3 + 2] = (Math.random() - 0.5) * 2.2;
+
+      const shade = 0.62 + Math.random() * 0.38;
+      if (i % 27 === 0) {
+        boidColor[i3] = 0.96;
+        boidColor[i3 + 1] = 0.34;
+        boidColor[i3 + 2] = 0.45;
+      } else {
+        boidColor[i3] = shade;
+        boidColor[i3 + 1] = shade;
+        boidColor[i3 + 2] = shade * 1.03;
+      }
+    }
+
+    const boidGeom = new THREE.BufferGeometry();
+    boidGeom.setAttribute("position", new THREE.BufferAttribute(boidPos, 3));
+    boidGeom.setAttribute("color", new THREE.BufferAttribute(boidColor, 3));
+
+    const boidMat = new THREE.PointsMaterial({
+      size: 0.03,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false
+    });
+    const boidPoints = new THREE.Points(boidGeom, boidMat);
+    scene.add(boidPoints);
+
+    // 2. Readable language + native-script Hoor sprites
+    const phraseTextures = LOVE_WITH_HOOR.map((phrase, idx) =>
+      makePhraseTexture(
+        phrase,
+        phrase.startsWith("زه تا سره مینه کوم") || idx % 8 === 2
+      )
+    );
+
+    const wordSprites = [];
+    for (let i = 0; i < WORD_SPRITE_COUNT; i++) {
+      const sampleIdx = Math.floor((i / WORD_SPRITE_COUNT) * BOID_COUNT);
+      const s3 = sampleIdx * 3;
+
+      let texIndex = i % phraseTextures.length;
+      if (i % 8 === 0) texIndex = 0;
+
+      const tex = phraseTextures[texIndex];
+      const mat = new THREE.SpriteMaterial({
+        map: tex,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false
+      });
+
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(1.24, 0.155, 1);
+
+      const startPos = new THREE.Vector3(
+        (Math.random() - 0.5) * 6.5,
+        (Math.random() - 0.5) * 3.8 + 0.3,
+        (Math.random() - 0.5) * 5.5
+      );
+      const targetPos = new THREE.Vector3(
+        heartTargets[s3] * 1.08,
+        heartTargets[s3 + 1] * 1.08,
+        heartTargets[s3 + 2] * 1.08
+      );
+      const wind = new THREE.Vector3(
+        (Math.random() - 0.25) * 2.4,
+        (Math.random() - 0.15) * 1.4,
+        (Math.random() - 0.5) * 2.2
+      );
+
+      sprite.position.copy(startPos);
+      scene.add(sprite);
+
+      wordSprites.push({
+        sprite,
+        mat,
+        startPos,
+        targetPos,
+        wind,
+        phase: i * 0.43
+      });
+    }
+
+    // UI & sequence controls
+    let autoMode = true;
+    let manualDissolve = false;
+    let sequenceTime = 0;
+
+    const statusLabel = document.getElementById("statusLabel");
+    const endCard = document.getElementById("endCard");
+    const replayBtn = document.getElementById("replayBtn");
+    const autoBtn = document.getElementById("autoBtn");
+
+    replayBtn.addEventListener("click", () => {
+      if (!autoMode) {
+        manualDissolve = !manualDissolve;
+      } else {
+        sequenceTime = 0;
+        endCard.classList.remove("show");
+      }
+    });
+
+    autoBtn.addEventListener("click", () => {
+      autoMode = !autoMode;
+      autoBtn.textContent = `Auto Sequence: ${autoMode ? "ON" : "OFF"}`;
+      if (autoMode) {
+        sequenceTime = 0;
+        endCard.classList.remove("show");
+      }
+    });
+
+    function flowVector(x, y, z, t) {
+      return [
+        Math.sin(y * 2.1 + t * 1.3) * 0.7 + Math.cos(z * 1.7 - t) * 0.5,
+        Math.cos(x * 1.9 - t * 1.1) * 0.45 + 0.25,
+        Math.sin(x * 1.6 + y * 2.0 + t * 1.2) * 0.7
+      ];
+    }
+
+    const clock = new THREE.Clock();
+    let gather = 0;
+    let textReveal = 0;
+    let vanish = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+      sequenceTime += dt;
+
+      let targetGather = 1;
+      let targetText = 1;
+      let targetVanish = 0;
+      let showEnd = false;
+
+      if (autoMode) {
+        const cycle = sequenceTime % 20.0;
+        if (cycle < 3.0) {
+          targetGather = THREE.MathUtils.smoothstep(cycle, 0.2, 3.0);
+          targetText = THREE.MathUtils.smoothstep(cycle, 1.4, 3.0);
+          targetVanish = 0;
+          statusLabel.textContent = "converging → taubin heart";
+        } else if (cycle < 12.5) {
+          targetGather = 1;
+          targetText = 1;
+          targetVanish = 0;
+          statusLabel.textContent = "زه تا سره مینه کوم حور";
+        } else if (cycle < 16.2) {
+          targetGather = 1;
+          targetText = 1;
+          targetVanish = THREE.MathUtils.smoothstep(cycle, 12.5, 16.2);
+          statusLabel.textContent = "wind dissolve";
+        } else {
+          targetGather = 1;
+          targetText = 1;
+          targetVanish = 1;
+          showEnd = true;
+          statusLabel.textContent = "part 02";
+        }
+      } else {
+        targetGather = 1;
+        targetText = 1;
+        targetVanish = manualDissolve ? 1 : 0;
+        showEnd = manualDissolve;
+        statusLabel.textContent = manualDissolve ? "dissolved" : "formed";
+      }
+
+      gather += (targetGather - gather) * Math.min(1, dt * 3.0);
+      textReveal += (targetText - textReveal) * Math.min(1, dt * 3.2);
+      vanish += (targetVanish - vanish) * Math.min(1, dt * 2.2);
+
+      endCard.classList.toggle("show", showEnd);
+
+      const rotY = elapsed * 0.34;
+      const cosR = Math.cos(rotY);
+      const sinR = Math.sin(rotY);
+
+      // Update 4,000 boids
+      const bArr = boidGeom.attributes.position.array;
+      for (let i = 0; i < BOID_COUNT; i++) {
+        const i3 = i * 3;
+        const tx = heartTargets[i3];
+        const ty = heartTargets[i3 + 1];
+        const tz = heartTargets[i3 + 2];
+
+        const rtx = tx * cosR - tz * sinR;
+        const rtz = tx * sinR + tz * cosR;
+
+        const flutterX = Math.sin(elapsed * 2.2 + i * 0.37) * 0.024 * (1.0 - vanish * 0.5);
+        const flutterY = Math.cos(elapsed * 1.9 + i * 0.51) * 0.024 * (1.0 - vanish * 0.5);
+        const flutterZ = Math.sin(elapsed * 2.0 + i * 0.29) * 0.024 * (1.0 - vanish * 0.5);
+
+        let px = THREE.MathUtils.lerp(boidStart[i3], rtx + flutterX, gather);
+        let py = THREE.MathUtils.lerp(boidStart[i3 + 1], ty + flutterY, gather);
+        let pz = THREE.MathUtils.lerp(boidStart[i3 + 2], rtz + flutterZ, gather);
+
+        if (vanish > 0.001) {
+          const d = vanish * 2.6;
+          const [fx, fy, fz] = flowVector(px * 0.45, py * 0.45, pz * 0.45, elapsed);
+          px += (boidWindSeed[i3] * 1.35 + fx) * d;
+          py += (boidWindSeed[i3 + 1] * 0.9 + fy) * d;
+          pz += (boidWindSeed[i3 + 2] * 1.35 + fz) * d;
+        }
+
+        bArr[i3] = px;
+        bArr[i3 + 1] = py;
+        bArr[i3 + 2] = pz;
+      }
+      boidGeom.attributes.position.needsUpdate = true;
+
+      // Update readable language + native-script Hoor sprites
+      const dWind = vanish * 2.6;
+      for (let i = 0; i < WORD_SPRITE_COUNT; i++) {
+        const item = wordSprites[i];
+        const tx = item.targetPos.x;
+        const ty = item.targetPos.y;
+        const tz = item.targetPos.z;
+
+        const rtx = tx * cosR - tz * sinR;
+        const rtz = tx * sinR + tz * cosR;
+
+        let px = THREE.MathUtils.lerp(item.startPos.x, rtx, gather);
+        let py = THREE.MathUtils.lerp(item.startPos.y, ty, gather);
+        let pz = THREE.MathUtils.lerp(item.startPos.z, rtz, gather);
+
+        if (vanish > 0.001) {
+          const [fx, fy, fz] = flowVector(px * 0.45, py * 0.45, pz * 0.45, elapsed);
+          px += (item.wind.x * 1.4 + fx) * dWind;
+          py += (item.wind.y * 0.95 + fy) * dWind;
+          pz += (item.wind.z * 1.4 + fz) * dWind;
+        }
+
+        item.sprite.position.set(px, py, pz);
+
+        const depthFactor = THREE.MathUtils.clamp((pz + 1.4) / 2.8, 0.28, 1.0);
+        const pulse = 0.88 + 0.12 * Math.sin(elapsed * 2.0 + item.phase);
+        item.mat.opacity = textReveal * (1.0 - vanish) * depthFactor * pulse;
+      }
+
+      boidMat.opacity = THREE.MathUtils.lerp(0.9, 0.35, vanish);
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
